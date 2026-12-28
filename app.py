@@ -18,6 +18,7 @@ DEFAULT_COVER = "/static/covers/default.png"
 # Example: https://my-bucket.s3.ap-south-1.amazonaws.com   (no trailing slash)
 BUCKET_URL = os.environ.get("BUCKET_URL", "").rstrip("/")
 COVER_EXT = os.environ.get("COVER_EXT", ".jpg")
+SONG_FOLDER = os.environ.get("SONG_FOLDER", "songs")  # bucket folder that holds the songs
 
 
 def split_name(name):
@@ -28,18 +29,23 @@ def split_name(name):
 
 
 def songs_from_bucket():
-    """Read file names from songs.json, build URLs that point to the bucket."""
+    """Read file names from songs.json, build URLs that point to the bucket.
+    "Name.mp3"                  -> looked up in the bucket's songs/ folder
+    "YouTube_Songs/Name.mp3"    -> looked up in that folder instead
+    Covers are always read from covers/ using the same name as the song.
+    """
     with open(SONGS_JSON, encoding="utf-8") as f:
         files = json.load(f)
     songs = []
     for file in files:
-        name = os.path.splitext(file)[0]
+        path = file if "/" in file else f"{SONG_FOLDER}/{file}"
+        name = os.path.splitext(os.path.basename(file))[0]
         artist, title = split_name(name)
         songs.append({
             "id": len(songs),
             "title": title,
             "artist": artist,
-            "src": f"{BUCKET_URL}/songs/{quote(file)}",
+            "src": f"{BUCKET_URL}/{quote(path)}",
             "cover": f"{BUCKET_URL}/covers/{quote(name + COVER_EXT)}",
         })
     return songs
